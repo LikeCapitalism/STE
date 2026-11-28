@@ -1,6 +1,15 @@
 /target
+/dist
 **/*.rs.bk
 .qmlls.ini
+*.dmg
+*.iconset/
+/Qt/
+aqtinstall.log
+*.pdb
+*.swp
+*~
+.env
 
 .idea/
 .vscode/
