@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  QT_VERSION: "6.8.3"
+  FORGEJO_SERVER: https://codeberg.org
+  FORGEJO_REPOSITORY: ${{ vars.CODEBERG_REPOSITORY || github.repository }}
+  RELEASE_TAG: ${{ github.ref_name }}
+  RELEASE_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt
+        run: |
+          pip3 install --break-system-packages aqtinstall
+          python3 -m aqt install-qt mac desktop "$QT_VERSION" clang_64 --outputdir "$HOME/Qt"
+          grep -rl "framework AGL" --include='*.prl' "$HOME/Qt/$QT_VERSION/macos" | while IFS= read -r f; do
+            sed -i '' 's/ *-framework AGL//g' "$f"
+          done
+
+      - name: Rust
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Build
+        run: |
+          QMAKE="$HOME/Qt/$QT_VERSION/macos/bin/qmake" ./packaging/macos/bundle.sh
+          cp target/macos/STE.dmg "target/macos/ste-$RELEASE_TAG-macos-universal.dmg"
+
+      - name: Upload
+        run: .forgejo/scripts/release-upload.sh target/macos/ste-*-macos-universal.dmg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt
+        shell: bash
+        run: |
+          pip install aqtinstall
+          python -m aqt install-qt windows desktop "$QT_VERSION" win64_msvc2022_64 --outputdir C:/Qt
+
+      - name: Build
+        shell: bash
+        run: QMAKE="C:/Qt/$QT_VERSION/msvc2022_64/bin/qmake.exe" cargo build --release --locked
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "ste-$env:RELEASE_TAG-windows-x86_64"
+          New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
+          Copy-Item target/release/ste.exe "dist/$name/"
+          & "C:/Qt/$env:QT_VERSION/msvc2022_64/bin/windeployqt.exe" --release --qmldir qml --no-translations "dist/$name/ste.exe"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+
+      - name: Upload
+        shell: bash
+        run: .forgejo/scripts/release-upload.sh dist/ste-*-windows-x86_64.zip

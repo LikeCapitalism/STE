@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  FORGEJO_SERVER: ${{ github.server_url }}
+  FORGEJO_REPOSITORY: ${{ github.repository }}
+  RELEASE_TAG: ${{ github.ref_name }}
+
+jobs:
+  release:
+    runs-on: codeberg-tiny
+    container:
+      image: debian:trixie
+    steps:
+      - name: Tools
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
+      - name: Checkout
+        run: |
+          git clone --depth 1 --branch "$RELEASE_TAG" \
+            "https://token:${{ secrets.RELEASE_TOKEN }}@${FORGEJO_SERVER#https://}/$FORGEJO_REPOSITORY.git" src
+      - name: Create release
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: src/.forgejo/scripts/release-upload.sh
+
+  linux:
+    needs: release
+    runs-on: codeberg-small
+    container:
+      image: debian:trixie
+    steps:
+      - name: Dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config \
+            qt6-base-dev qt6-base-dev-tools qt6-declarative-dev qt6-declarative-dev-tools \
+            libgl-dev libvulkan-dev
+      - name: Rust
+        run: curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - name: Checkout
+        run: |
+          git clone --depth 1 --branch "$RELEASE_TAG" \
+            "https://token:${{ secrets.RELEASE_TOKEN }}@${FORGEJO_SERVER#https://}/$FORGEJO_REPOSITORY.git" src
+      - name: Build
+        working-directory: src
+        run: |
+          . "$HOME/.cargo/env"
+          QMAKE=/usr/bin/qmake6 cargo build --release --locked
+      - name: Package
+        working-directory: src
+        run: |
+          name="ste-$RELEASE_TAG-linux-x86_64"
+          mkdir -p "dist/$name"
+          cp target/release/ste packaging/linux/ste.desktop packaging/linux/ste.svg README.md "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+      - name: Upload
+        working-directory: src
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: .forgejo/scripts/release-upload.sh dist/ste-*-linux-x86_64.tar.gz
+
