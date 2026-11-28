@@ -1,0 +1,25 @@
+[package]
+name = "ste"
+version = "0.1.0"
+edition = "2024"
+description = "STE - Simple Text Editor"
+
+[[bin]]
+name = "ste"
+path = "src/main.rs"
+
+[dependencies]
+cxx = "1.0"
+cxx-qt = "0.10"
+cxx-qt-lib = { version = "0.10", features = ["qt_full"] }
+syntect = "5.3"
+two-face = "0.5"
+url = "2.5"
+
+[build-dependencies]
+cxx-qt-build = "0.10"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
