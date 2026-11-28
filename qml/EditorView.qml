@@ -21,7 +21,7 @@ Rectangle {
 
     readonly property real lineHeight: edit.lineCount > 0
         ? (edit.contentHeight / edit.lineCount) : metrics.height
-    readonly property int currentLine: Math.floor(edit.cursorRectangle.y / lineHeight) + 1
+    readonly property int currentLine: Math.floor((edit.cursorRectangle.y - edit.topPadding) / lineHeight) + 1
     readonly property int currentColumn: {
         const lineStart = edit.positionAt(0, edit.cursorRectangle.y + lineHeight / 2)
         return edit.cursorPosition - lineStart + 1
@@ -113,7 +113,7 @@ Rectangle {
         Rectangle {
             visible: edit.activeFocus || edit.selectedText.length === 0
             x: 0
-            y: edit.topPadding + edit.cursorRectangle.y
+            y: edit.cursorRectangle.y
             width: flick.contentWidth
             height: root.lineHeight
             color: root.lineHighlight
