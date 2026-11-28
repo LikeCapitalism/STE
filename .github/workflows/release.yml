@@ -13,6 +13,35 @@ env:
   RELEASE_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
 
 jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl-dev libegl-dev libxkbcommon-dev libfontconfig1-dev libdbus-1-dev
+
+      - name: Qt
+        run: |
+          pip install aqtinstall
+          python -m aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 --outputdir "$HOME/Qt"
+
+      - name: Build
+        run: QMAKE="$HOME/Qt/$QT_VERSION/gcc_64/bin/qmake" cargo build --release --locked
+
+      - name: Package
+        run: |
+          name="ste-$RELEASE_TAG-linux-x86_64"
+          mkdir -p "dist/$name"
+          cp target/release/ste packaging/linux/ste.desktop packaging/linux/ste.svg README.md "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+
+      - name: Upload
+        run: .github/scripts/release-upload.sh dist/ste-*-linux-x86_64.tar.gz
+
   macos:
     runs-on: macos-latest
     steps:
@@ -35,7 +64,7 @@ jobs:
           cp target/macos/STE.dmg "target/macos/ste-$RELEASE_TAG-macos-universal.dmg"
 
       - name: Upload
-        run: .forgejo/scripts/release-upload.sh target/macos/ste-*-macos-universal.dmg
+        run: .github/scripts/release-upload.sh target/macos/ste-*-macos-universal.dmg
 
   windows:
     runs-on: windows-latest
@@ -63,4 +92,4 @@ jobs:
 
       - name: Upload
         shell: bash
-        run: .forgejo/scripts/release-upload.sh dist/ste-*-windows-x86_64.zip
+        run: .github/scripts/release-upload.sh dist/ste-*-windows-x86_64.zip
