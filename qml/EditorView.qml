@@ -27,6 +27,9 @@ Rectangle {
         return edit.cursorPosition - lineStart + 1
     }
 
+    readonly property real scrollRatio: flick.contentHeight > flick.height
+        ? flick.contentY / (flick.contentHeight - flick.height) : 0
+
     signal edited()
 
     function forceEditorFocus() { edit.forceActiveFocus() }

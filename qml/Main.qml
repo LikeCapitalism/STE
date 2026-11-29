@@ -13,6 +13,8 @@ ApplicationWindow {
     readonly property real defaultFontSize: Qt.platform.os === "osx" ? 13 : 11
 
     property real fontSize: defaultFontSize
+    property bool showPreview: true
+    readonly property bool isMarkdown: backend.language.indexOf("Markdown") >= 0
     property bool allowClose: false
     property var pendingAction: null
     property var afterSave: null
@@ -158,6 +160,15 @@ ApplicationWindow {
             Action { text: qsTr("Zoom &In"); shortcut: StandardKey.ZoomIn; onTriggered: fontSize = Math.min(48, fontSize + 1) }
             Action { text: qsTr("Zoom &Out"); shortcut: StandardKey.ZoomOut; onTriggered: fontSize = Math.max(6, fontSize - 1) }
             Action { text: qsTr("&Reset Zoom"); shortcut: "Ctrl+0"; onTriggered: fontSize = defaultFontSize }
+            MenuSeparator {}
+            Action {
+                text: qsTr("Markdown &Preview")
+                shortcut: "Ctrl+Shift+M"
+                checkable: true
+                checked: showPreview
+                enabled: isMarkdown
+                onTriggered: showPreview = checked
+            }
         }
     }
 
@@ -165,21 +176,64 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        EditorView {
-            id: editor
+        FileTab {
+            id: fileTab
+            Layout.fillWidth: true
+            color: window.chrome
+            tabColor: backend.background
+            textColor: backend.foreground
+            dimColor: window.dim
+            borderColor: window.border
+            fileName: backend.fileName
+            modified: backend.modified
+            onRenameRequested: (name) => backend.rename(name, editor.document)
+            onFinished: editor.forceEditorFocus()
+        }
+
+        SplitView {
+            id: split
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: backend.background
-            foreground: backend.foreground
-            selection: backend.selection
-            lineHighlight: backend.lineHighlight
-            gutterColor: backend.gutter
-            gutterForeground: backend.gutterForeground
-            caretColor: backend.caret
-            fontFamily: backend.monoFont
-            fontSize: window.fontSize
-            indentText: backend.language === "Makefile" ? "\t" : "    "
-            onEdited: backend.modified = true
+            orientation: Qt.Horizontal
+
+            handle: Rectangle {
+                implicitWidth: 1
+                color: window.border
+                containmentMask: Item {
+                    x: -3
+                    width: 7
+                    height: split.height
+                }
+            }
+
+            EditorView {
+                id: editor
+                SplitView.fillWidth: true
+                SplitView.minimumWidth: 200
+                color: backend.background
+                foreground: backend.foreground
+                selection: backend.selection
+                lineHighlight: backend.lineHighlight
+                gutterColor: backend.gutter
+                gutterForeground: backend.gutterForeground
+                caretColor: backend.caret
+                fontFamily: backend.monoFont
+                fontSize: window.fontSize
+                indentText: backend.language === "Makefile" ? "\t" : "    "
+                onEdited: backend.modified = true
+            }
+
+            MarkdownPreview {
+                visible: isMarkdown && showPreview
+                SplitView.preferredWidth: split.width / 2
+                SplitView.minimumWidth: 200
+                color: backend.background
+                textColor: backend.foreground
+                source: visible ? editor.text : ""
+                baseUrl: backend.filePath.length > 0 ? backend.folderUrl() + "/" : ""
+                fontSize: window.fontSize
+                scrollRatio: editor.scrollRatio
+            }
         }
 
         FindBar {

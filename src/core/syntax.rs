@@ -145,6 +145,7 @@ mod tests {
         assert_eq!(detect(Some("Cargo.toml"), "").name, "TOML");
         assert_eq!(detect(Some("Dockerfile"), "").name, "Dockerfile");
         assert_eq!(detect(None, "#!/usr/bin/env python3").name, "Python");
+        assert_eq!(detect(Some("README.md"), "").name, "Markdown");
         assert_eq!(detect(Some("notes"), "").name, PLAIN_TEXT);
     }
 

@@ -37,6 +37,7 @@ pub struct Document {
     pub line_ending: LineEnding,
     pub has_bom: bool,
     pub lossy: bool,
+    pub name: Option<String>,
 }
 
 #[derive(Debug)]
@@ -86,7 +87,7 @@ impl Document {
         let line_ending = LineEnding::detect(&text);
         let text = text.replace("\r\n", "\n");
 
-        let doc = Document { path: Some(path.to_path_buf()), line_ending, has_bom, lossy };
+        let doc = Document { path: Some(path.to_path_buf()), line_ending, has_bom, lossy, name: None };
         Ok((doc, text))
     }
 
@@ -126,7 +127,44 @@ impl Document {
             .as_deref()
             .and_then(Path::file_name)
             .map(|n| n.to_string_lossy().into_owned())
+            .or_else(|| self.name.clone())
             .unwrap_or_else(|| "Untitled".to_owned())
+    }
+
+    pub fn rename(&mut self, new_name: &str) -> io::Result<()> {
+        let new_name = new_name.trim();
+        if new_name.is_empty()
+            || new_name == "."
+            || new_name == ".."
+            || new_name.contains(['/', '\\'])
+        {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "That is not a valid file name."));
+        }
+
+        let Some(old) = self.path.as_deref() else {
+            self.name = Some(new_name.to_owned());
+            return Ok(());
+        };
+        let target = old.with_file_name(new_name);
+        if target == old {
+            return Ok(());
+        }
+
+        if old.exists() {
+            let same_file = match (fs::canonicalize(old), fs::canonicalize(&target)) {
+                (Ok(a), Ok(b)) => a == b,
+                _ => false,
+            };
+            if target.exists() && !same_file {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    format!("\"{new_name}\" already exists."),
+                ));
+            }
+            fs::rename(old, &target)?;
+        }
+        self.path = Some(target);
+        Ok(())
     }
 
     pub fn encoding_label(&self) -> &'static str {
@@ -167,6 +205,39 @@ mod tests {
         let (doc, text) = Document::load(&path).unwrap();
         assert!(text.is_empty());
         assert_eq!(doc.file_name(), "does-not-exist.yml");
+    }
+
+    #[test]
+    fn renames_on_disk() {
+        let path = scratch("before.txt");
+        let _ = fs::remove_file(scratch("after.md"));
+        fs::write(&path, b"x").unwrap();
+        let (mut doc, _) = Document::load(&path).unwrap();
+        doc.rename("after.md").unwrap();
+        assert_eq!(doc.file_name(), "after.md");
+        assert!(!path.exists());
+        assert_eq!(fs::read(scratch("after.md")).unwrap(), b"x");
+    }
+
+    #[test]
+    fn rename_refuses_existing_and_bad_names() {
+        let a = scratch("keep-a.txt");
+        let b = scratch("keep-b.txt");
+        fs::write(&a, b"a").unwrap();
+        fs::write(&b, b"b").unwrap();
+        let (mut doc, _) = Document::load(&a).unwrap();
+        assert!(doc.rename("keep-b.txt").is_err());
+        assert!(doc.rename("x/y").is_err());
+        assert!(doc.rename("  ").is_err());
+        assert_eq!(fs::read(&b).unwrap(), b"b");
+    }
+
+    #[test]
+    fn untitled_rename_only_sets_name() {
+        let mut doc = Document::default();
+        doc.rename("draft.md").unwrap();
+        assert_eq!(doc.file_name(), "draft.md");
+        assert!(doc.path.is_none());
     }
 
     #[test]

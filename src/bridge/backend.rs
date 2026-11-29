@@ -65,6 +65,13 @@ pub mod qobject {
         ) -> bool;
 
         #[qinvokable]
+        unsafe fn rename(
+            self: Pin<&mut Backend>,
+            name: &QString,
+            document: *mut QQuickTextDocument,
+        ) -> bool;
+
+        #[qinvokable]
         fn startup_url(self: &Backend) -> QString;
 
         #[qinvokable]
@@ -220,6 +227,26 @@ impl qobject::Backend {
         }
     }
 
+    unsafe fn rename(
+        mut self: Pin<&mut Self>,
+        name: &QString,
+        document: *mut qobject::QQuickTextDocument,
+    ) -> bool {
+        let name = String::from(name);
+        let mut renamed = self.document.clone();
+        if let Err(e) = renamed.rename(&name) {
+            let message = format!("Could not rename to \"{}\":\n{e}", name.trim());
+            self.error_occurred(QString::from(message.as_str()));
+            return false;
+        }
+        let text = unsafe { qt::document_text(document) }.unwrap_or_default();
+        let first_line = text.lines().next().unwrap_or("").to_owned();
+        let modified = self.modified;
+        self.as_mut().apply_document(renamed, &first_line);
+        self.as_mut().set_modified(modified);
+        true
+    }
+
     fn startup_url(&self) -> QString {
         let Some(arg) = std::env::args_os().nth(1) else {
             return QString::default();
@@ -231,10 +258,12 @@ impl qobject::Backend {
     }
 
     fn file_url(&self) -> QUrl {
-        match self.document.path.as_deref() {
-            Some(path) => QUrl::from_local_file(&QString::from(path.to_string_lossy().as_ref())),
-            None => QUrl::default(),
-        }
+        let path = match (self.document.path.as_deref(), self.document.name.as_deref()) {
+            (Some(path), _) => path.to_path_buf(),
+            (None, Some(name)) => PathBuf::from(String::from(&self.folder_url().to_local_file().unwrap_or_default())).join(name),
+            (None, None) => return QUrl::default(),
+        };
+        QUrl::from_local_file(&QString::from(path.to_string_lossy().as_ref()))
     }
 
     fn folder_url(&self) -> QUrl {
@@ -255,7 +284,12 @@ impl qobject::Backend {
             .as_deref()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let language = syntax::detect(document.path.as_deref().and_then(Path::to_str), first_line)
+        let name_for_detect = document
+            .path
+            .as_deref()
+            .and_then(Path::to_str)
+            .or(document.name.as_deref());
+        let language = syntax::detect(name_for_detect, first_line)
             .name
             .clone();
 

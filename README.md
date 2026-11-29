@@ -8,6 +8,9 @@ dark look that is easy on the eyes.
 - Syntax highlighting that matches the file you open. A YAML file looks like
   YAML, a Rust file looks like Rust, and so on. Over 200 languages are
   supported.
+- Markdown files open side by side with a live preview. Turn it off with
+  `Ctrl+Shift+M`
+- Click the file name tab to rename the file
 - Line numbers with the current line highlighted
 - Keeps your indentation when you press Enter
 - Find text with `Ctrl+F`

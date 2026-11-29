@@ -6,6 +6,8 @@ fn main() {
         "qml/EditorView.qml",
         "qml/StatusBar.qml",
         "qml/FindBar.qml",
+        "qml/FileTab.qml",
+        "qml/MarkdownPreview.qml",
     ]);
 
     CxxQtBuilder::new_qml_module(qml)
