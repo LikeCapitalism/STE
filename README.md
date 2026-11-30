@@ -4,9 +4,9 @@
 
 # STE
 
-**A simple text editor without the features you never use.**
+**STE is a simple text editor.**
 
-It opens fast, highlights over 200 languages and keeps a dark look that is easy on the eyes.
+It opens fast, stays out of your way and has a dark look that is easy on the eyes.
 
 [![Release](https://img.shields.io/gitea/v/release/LikeCapitalism/STE?gitea_url=https%3A%2F%2Fcodeberg.org&style=flat&color=98c379&label=release)](https://codeberg.org/LikeCapitalism/STE/releases)
 [![Platforms](https://img.shields.io/badge/platforms-Linux_|_macOS_|_Windows-61afef?style=flat)](#download)
@@ -34,7 +34,7 @@ ste notes.txt
 
 If the file does not exist yet, STE creates it when you save. You can also drop a file on the window.
 
-STE picks the highlighting from the file name and first line, shows line numbers with the current line highlighted and keeps your indentation when you press <kbd>Enter</kbd>. Files are saved with the line endings and encoding they had, and it asks before closing a file with unsaved changes.
+Syntax highlighting matches the file you open: a YAML file looks like YAML, a Rust file looks like Rust, and over 200 languages are supported. STE also shows line numbers with the current line highlighted and keeps your indentation when you press <kbd>Enter</kbd>. Files are saved with the line endings and encoding they had, and it asks before closing a file with unsaved changes.
 
 ## Shortcuts
 
